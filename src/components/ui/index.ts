@@ -4,3 +4,4 @@ export { Alert } from './Alert';
 export { Modal } from './Modal';
 export { Select } from './Select';
 export { Tabs } from './Tabs';
+export { Switch } from './Switch';

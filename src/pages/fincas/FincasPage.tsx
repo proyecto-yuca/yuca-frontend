@@ -219,8 +219,9 @@ interface LoteFormProps {
   onChange: (form: FincaFormData) => void;
   fincaId?: string;
   onIotToggle?: (toggling: boolean) => void;
+  onError?: (error: { title: string; message: string }) => void;
 }
-function LoteForm({ form, errors, onChange, fincaId, onIotToggle }: LoteFormProps) {
+function LoteForm({ form, errors, onChange, fincaId, onIotToggle, onError }: LoteFormProps) {
   const [iotToggling, setIotToggling] = useState(false);
 
   const set = (path: string, value: string) => {
@@ -245,17 +246,24 @@ function LoteForm({ form, errors, onChange, fincaId, onIotToggle }: LoteFormProp
     try {
       console.log('[DEBUG] Iniciando toggle IoT para finca:', fincaId);
       const response = await privateClient.patch(`/fincas/${fincaId}/iot_toggle`);
-      console.log('[DEBUG] Éxito:', response.data);
-      onChange({ ...form, iotEnabled: response.data.iotEnabled });
+      console.log('[DEBUG] Respuesta completa:', response);
+      console.log('[DEBUG] Response data:', response.data);
+
+      // Verificar si la respuesta tiene un error
+      if (response.data?.error) {
+        console.log('[DEBUG] Error en respuesta:', response.data.error);
+        onError?.({ title: 'Error al cambiar IoT', message: response.data.error });
+      } else {
+        console.log('[DEBUG] Éxito, actualizando formulario');
+        onChange({ ...form, iotEnabled: response.data.iotEnabled });
+      }
     } catch (error: unknown) {
       console.log('[DEBUG] Error capturado:', error);
       console.log('[DEBUG] ¿Es ApiError?', isApiError(error));
       const errorMessage = isApiError(error) ? error.message : (error as any)?.message || 'Error desconocido';
       console.log('[DEBUG] Mensaje extraído:', errorMessage);
       console.error('Error toggling IoT:', error);
-      console.log('[DEBUG] Intentando mostrar modal...');
-      setErrorModal({ title: 'Error al cambiar IoT', message: errorMessage });
-      console.log('[DEBUG] Modal seteado');
+      onError?.({ title: 'Error al cambiar IoT', message: errorMessage });
     } finally {
       setIotToggling(false);
       onIotToggle?.(false);
@@ -476,6 +484,7 @@ function LoteForm({ form, errors, onChange, fincaId, onIotToggle }: LoteFormProp
               label="Habilitar control IoT"
               checked={form.iotEnabled}
               disabled={iotToggling}
+              isLoading={iotToggling}
               onChange={handleIotToggle}
             />
           </div>
@@ -1071,6 +1080,7 @@ export function FincasPage() {
           onChange={setForm}
           fincaId={editingFinca?.id}
           onIotToggle={setIotTogglingInForm}
+          onError={setErrorModal}
         />
       </Modal>
 
@@ -1293,18 +1303,18 @@ export function FincasPage() {
       </Modal>
 
       {/* ── Error Modal ───────────────────────────────────────────────────── */}
-      <Modal
-        open={!!errorModal}
-        onClose={() => setErrorModal(null)}
-        title={errorModal?.title || 'Error'}
-        size="sm"
-        footer={
-          <Button onClick={() => setErrorModal(null)}>
-            Cerrar
-          </Button>
-        }
-      >
-        {errorModal && (
+      {errorModal && (
+        <Modal
+          open={true}
+          onClose={() => setErrorModal(null)}
+          title={errorModal.title}
+          size="sm"
+          footer={
+            <Button onClick={() => setErrorModal(null)}>
+              Cerrar
+            </Button>
+          }
+        >
           <div className="space-y-3">
             <p className="text-sm text-slate-700 leading-relaxed">
               {errorModal.message}
@@ -1315,8 +1325,9 @@ export function FincasPage() {
               </p>
             </div>
           </div>
-        )}
-      </Modal>
+        </Modal>
+      )}
+
     </DashboardLayout>
   );
 }

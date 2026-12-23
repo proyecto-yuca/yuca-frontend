@@ -30,7 +30,6 @@ export interface Finca {
   dueno: Dueno;
   estado: EstadoFinca;
   fechaRegistro: string;
-  iotToken?: string;
   iotEnabled: boolean;
 }
 
@@ -54,7 +53,6 @@ export interface FincaFormData {
     telefono: string;
     direccion: string;
   };
-  iotToken?: string;
   iotEnabled: boolean;
 }
 

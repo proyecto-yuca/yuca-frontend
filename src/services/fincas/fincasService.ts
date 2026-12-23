@@ -28,8 +28,6 @@ function buildBody(formData: FincaFormData) {
         telefono: formData.dueno.telefono,
         direccion: formData.dueno.direccion || undefined,
       },
-      iot_token: formData.iotToken || undefined,
-      iot_enabled: formData.iotEnabled,
     },
   };
 }

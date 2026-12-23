@@ -60,7 +60,6 @@ const EMPTY_FORM: FincaFormData = {
     telefono: '',
     direccion: '',
   },
-  iotToken: '',
   iotEnabled: false,
 };
 
@@ -106,7 +105,6 @@ function fincaToForm(finca: Finca): FincaFormData {
       telefono: finca.dueno.telefono,
       direccion: finca.dueno.direccion ?? '',
     },
-    iotToken: finca.iotToken ?? '',
     iotEnabled: finca.iotEnabled,
   };
 }
@@ -244,25 +242,14 @@ function LoteForm({ form, errors, onChange, fincaId, onIotToggle, onError }: Lot
     setIotToggling(true);
     onIotToggle?.(true);
     try {
-      console.log('[DEBUG] Iniciando toggle IoT para finca:', fincaId);
       const response = await privateClient.patch(`/fincas/${fincaId}/iot_toggle`);
-      console.log('[DEBUG] Respuesta completa:', response);
-      console.log('[DEBUG] Response data:', response.data);
-
-      // Verificar si la respuesta tiene un error
       if (response.data?.error) {
-        console.log('[DEBUG] Error en respuesta:', response.data.error);
         onError?.({ title: 'Error al cambiar IoT', message: response.data.error });
       } else {
-        console.log('[DEBUG] Éxito, actualizando formulario');
         onChange({ ...form, iotEnabled: response.data.iotEnabled });
       }
     } catch (error: unknown) {
-      console.log('[DEBUG] Error capturado:', error);
-      console.log('[DEBUG] ¿Es ApiError?', isApiError(error));
       const errorMessage = isApiError(error) ? error.message : (error as any)?.message || 'Error desconocido';
-      console.log('[DEBUG] Mensaje extraído:', errorMessage);
-      console.error('Error toggling IoT:', error);
       onError?.({ title: 'Error al cambiar IoT', message: errorMessage });
     } finally {
       setIotToggling(false);
@@ -458,36 +445,17 @@ function LoteForm({ form, errors, onChange, fincaId, onIotToggle, onError }: Lot
         </div>
       </section>
 
-      {/* Configuración IoT */}
+      {/* Control IoT */}
       <section>
-        <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-sky-700 mb-3">
-          <span className="flex h-5 w-5 items-center justify-center rounded bg-sky-100 text-sky-600">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-          </span>
-          Configuración IoT
-        </h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <Input
-              id="iot-token"
-              label="Token IoT"
-              placeholder="Token de autenticación para dispositivos IoT"
-              value={form.iotToken}
-              onChange={(e) => set('iotToken', e.target.value)}
-            />
-          </div>
-          <div className="sm:col-span-2 p-3 rounded-lg bg-sky-50 border border-sky-100">
-            <Switch
-              id="iot-enabled"
-              label="Habilitar control IoT"
-              checked={form.iotEnabled}
-              disabled={iotToggling}
-              isLoading={iotToggling}
-              onChange={handleIotToggle}
-            />
-          </div>
+        <div className="p-3 rounded-lg bg-sky-50 border border-sky-100">
+          <Switch
+            id="iot-enabled"
+            label="Habilitar control IoT"
+            checked={form.iotEnabled}
+            disabled={iotToggling}
+            isLoading={iotToggling}
+            onChange={handleIotToggle}
+          />
         </div>
       </section>
     </div>
@@ -766,17 +734,9 @@ export function FincasPage() {
   // ── IoT control ───────────────────────────────────────────────────────────
 
   const handleToggleIot = async (finca: Finca) => {
-    if (!finca.iotToken) {
-      console.log('[DEBUG] No hay token IoT');
-      setErrorModal({ title: 'Token IoT no configurado', message: 'La finca no tiene un token IoT configurado' });
-      return;
-    }
-
     setIotTogglingId(finca.id);
     try {
-      console.log('[DEBUG] Iniciando toggle IoT para finca:', finca.id);
       const response = await privateClient.patch(`/fincas/${finca.id}/iot_toggle`);
-      console.log('[DEBUG] Éxito:', response.data);
       const actionText = !finca.iotEnabled ? 'encendido' : 'apagado';
       showToast(`Dispositivo ${actionText} exitosamente`);
       if (detailModal) {
@@ -784,13 +744,8 @@ export function FincasPage() {
       }
       fetchLotes();
     } catch (error: unknown) {
-      console.log('[DEBUG] Error capturado:', error);
-      console.log('[DEBUG] ¿Es ApiError?', isApiError(error));
       const errorMessage = isApiError(error) ? error.message : (error as any)?.message || 'Error desconocido';
-      console.log('[DEBUG] Mensaje extraído:', errorMessage);
-      console.log('[DEBUG] Intentando mostrar modal...');
       setErrorModal({ title: 'Error al cambiar estado del dispositivo', message: errorMessage });
-      console.log('[DEBUG] Modal seteado');
     } finally {
       setIotTogglingId(null);
     }
@@ -1218,45 +1173,43 @@ export function FincasPage() {
               </div>
 
               {/* IoT Control */}
-              {detailModal.iotToken && (
-                <div className="rounded-xl border border-sky-100 bg-sky-50/30 p-4 sm:col-span-2">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-sky-600">Control IoT</p>
-                      <p className="text-xs text-slate-600">
-                        {detailModal.iotEnabled ? 'Dispositivo encendido' : 'Dispositivo apagado'}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => handleToggleIot(detailModal)}
-                      disabled={iotTogglingId === detailModal.id}
-                      className={[
-                        'flex h-10 w-10 items-center justify-center rounded-lg transition-colors shrink-0',
-                        detailModal.iotEnabled
-                          ? 'bg-sky-100 text-sky-600 hover:bg-sky-200'
-                          : 'bg-slate-100 text-slate-500 hover:bg-slate-200',
-                        iotTogglingId === detailModal.id ? 'opacity-50 cursor-not-allowed' : '',
-                      ].join(' ')}
-                      title={detailModal.iotEnabled ? 'Apagar dispositivo' : 'Encender dispositivo'}
-                    >
-                      {iotTogglingId === detailModal.id ? (
-                        <svg className="h-5 w-5 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                        </svg>
-                      ) : detailModal.iotEnabled ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                        </svg>
-                      ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                      )}
-                    </button>
+              <div className="rounded-xl border border-sky-100 bg-sky-50/30 p-4 sm:col-span-2">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-sky-600">Control IoT</p>
+                    <p className="text-xs text-slate-600">
+                      {detailModal.iotEnabled ? 'Dispositivo encendido' : 'Dispositivo apagado'}
+                    </p>
                   </div>
+                  <button
+                    onClick={() => handleToggleIot(detailModal)}
+                    disabled={iotTogglingId === detailModal.id}
+                    className={[
+                      'flex h-10 w-10 items-center justify-center rounded-lg transition-colors shrink-0',
+                      detailModal.iotEnabled
+                        ? 'bg-sky-100 text-sky-600 hover:bg-sky-200'
+                        : 'bg-slate-100 text-slate-500 hover:bg-slate-200',
+                      iotTogglingId === detailModal.id ? 'opacity-50 cursor-not-allowed' : '',
+                    ].join(' ')}
+                    title={detailModal.iotEnabled ? 'Apagar dispositivo' : 'Encender dispositivo'}
+                  >
+                    {iotTogglingId === detailModal.id ? (
+                      <svg className="h-5 w-5 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                    ) : detailModal.iotEnabled ? (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      </svg>
+                    ) : (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
-              )}
+              </div>
             </div>
           </div>
         )}
